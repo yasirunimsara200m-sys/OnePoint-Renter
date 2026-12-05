@@ -1,7 +1,12 @@
-import { Bike, Booking, AdminStats, BikeCategory, TransmissionType } from '../types';
+import { Bike, Booking, BikeCategory, TransmissionType } from '../types';
+import { DEFAULT_FLEET } from './defaultFleet';
+import { normalizeImageUrl } from './image';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 const DEFAULT_WHATSAPP = '94770000000';
+const FLEET_STORAGE_KEY = 'opv_fleet_vehicles';
+
+export const fallbackBikes: Bike[] = DEFAULT_FLEET;
 
 export function getOfficialWhatsAppNumber(): string {
   if (typeof window !== 'undefined') {
@@ -12,7 +17,7 @@ export function getOfficialWhatsAppNumber(): string {
         if (clean.startsWith('0')) clean = '94' + clean.substring(1);
         return clean;
       }
-    } catch (e) {
+    } catch {
       // fallback
     }
   }
@@ -45,134 +50,46 @@ export function formatPhoneNumber(num?: string): string {
   return `+${clean}`;
 }
 
-export const fallbackBikes: Bike[] = [
-  {
-    id: 'bike-1',
-    name: 'Honda Dio 110 Deluxe',
-    brand: 'Honda',
-    modelYear: 2023,
-    category: 'SCOOTER',
-    engineCapacity: 110,
-    transmission: 'AUTOMATIC',
-    dailyRateLkr: 2500,
-    weeklyRateLkr: 15000,
-    depositLkr: 5000,
-    status: 'AVAILABLE',
-    location: 'Mirissa',
-    plateNumber: 'SP BDF-8821',
-    imageUrl: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80',
-    features: ['1 Free Helmet', 'Fuel Efficient 50+ km/l', 'Mobile Phone Mount', 'Underseat Storage'],
-    description: 'The undisputed king of South Coast scooters. Lightweight, extremely agile, and ideal for beach hopping between Mirissa, Denipitiya, and Weligama.',
-  },
-  {
-    id: 'bike-2',
-    name: 'Yamaha Ray ZR 125 Fi Hybrid',
-    brand: 'Yamaha',
-    modelYear: 2024,
-    category: 'SCOOTER',
-    engineCapacity: 125,
-    transmission: 'AUTOMATIC',
-    dailyRateLkr: 2800,
-    weeklyRateLkr: 17000,
-    depositLkr: 5000,
-    status: 'AVAILABLE',
-    location: 'Denipitiya',
-    plateNumber: 'SP BDX-1290',
-    imageUrl: 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=800&q=80',
-    features: ['1 Free Helmet', 'Hybrid Power Assist', 'USB Charger Port', 'Front Disc Brake'],
-    description: 'Sporty styling with a modern 125cc fuel-injected engine. Excellent for coastal cruising around Mirissa beach, Secret Beach, and Denipitiya.',
-  },
-  {
-    id: 'bike-3',
-    name: 'TVS Ntorq 125 Race Edition',
-    brand: 'TVS',
-    modelYear: 2023,
-    category: 'SCOOTER',
-    engineCapacity: 125,
-    transmission: 'AUTOMATIC',
-    dailyRateLkr: 2700,
-    weeklyRateLkr: 16500,
-    depositLkr: 5000,
-    status: 'AVAILABLE',
-    location: 'Mirissa',
-    plateNumber: 'SP BDW-6654',
-    imageUrl: 'https://images.unsplash.com/photo-1609630875171-b1321377ee65?auto=format&fit=crop&w=800&q=80',
-    features: ['Bluetooth Display', 'Pass Switch', 'Double Helmet Option', 'High Pick-up'],
-    description: 'Sharp ergonomics with powerful acceleration. Loved by surfers and tourists staying along Mirissa and Weligama bays.',
-  },
-  {
-    id: 'bike-4',
-    name: 'Yamaha FZ-S V3 ABS',
-    brand: 'Yamaha',
-    modelYear: 2023,
-    category: 'GEAR_BIKE',
-    engineCapacity: 150,
-    transmission: 'MANUAL',
-    dailyRateLkr: 3500,
-    weeklyRateLkr: 22000,
-    depositLkr: 7500,
-    status: 'AVAILABLE',
-    location: 'Denipitiya',
-    plateNumber: 'SP BDT-3312',
-    imageUrl: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=800&q=80',
-    features: ['Single-Channel ABS', 'Radial Rear Tyre', 'LED Headlamp', 'Comfort Touring Seat'],
-    description: 'Maximum stability and comfort for highway and coastal road cruising. Wide rear tyre provides superior grip in all weather conditions.',
-  },
-  {
-    id: 'bike-5',
-    name: 'Bajaj Pulsar 150 Neon',
-    brand: 'Bajaj',
-    modelYear: 2022,
-    category: 'GEAR_BIKE',
-    engineCapacity: 150,
-    transmission: 'MANUAL',
-    dailyRateLkr: 3200,
-    weeklyRateLkr: 19500,
-    depositLkr: 6000,
-    status: 'AVAILABLE',
-    location: 'Mirissa',
-    plateNumber: 'SP BDR-4401',
-    imageUrl: 'https://images.unsplash.com/photo-1591637333184-19aa84b3e01f?auto=format&fit=crop&w=800&q=80',
-    features: ['Twin Spark DTS-i', 'Front Disc Brake', 'Reliable Fuel Mileage', 'Durable Suspension'],
-    description: 'Sri Lanka’s most trusted manual commuter motorcycle. Economical, rugged, and handles long rides down the southern coast effortlessly.',
-  },
-  {
-    id: 'bike-6',
-    name: 'Honda CB Hornet 160R',
-    brand: 'Honda',
-    modelYear: 2023,
-    category: 'GEAR_BIKE',
-    engineCapacity: 162,
-    transmission: 'MANUAL',
-    dailyRateLkr: 3600,
-    weeklyRateLkr: 23000,
-    depositLkr: 7500,
-    status: 'AVAILABLE',
-    location: 'Denipitiya',
-    plateNumber: 'SP BDS-7729',
-    imageUrl: 'https://images.unsplash.com/photo-1558980394-da06c6fae9c7?auto=format&fit=crop&w=800&q=80',
-    features: ['Aggressive Naked Design', 'Rear Monoshock', 'Fat 140mm Rear Tyre', 'Dual Petal Discs'],
-    description: 'Muscular street bike with confident road handling. Ideal for exploring inland trails around Denipitiya and the Matara coastline.',
-  },
-  {
-    id: 'bike-7',
-    name: 'Royal Enfield Classic 350',
-    brand: 'Royal Enfield',
-    modelYear: 2023,
-    category: 'ADVENTURE',
-    engineCapacity: 350,
-    transmission: 'MANUAL',
-    dailyRateLkr: 7500,
-    weeklyRateLkr: 48000,
-    depositLkr: 15000,
-    status: 'AVAILABLE',
-    location: 'Mirissa',
-    plateNumber: 'SP BDX-0042',
-    imageUrl: 'https://images.unsplash.com/photo-1615172282427-9a57ef2d142e?auto=format&fit=crop&w=800&q=80',
-    features: ['Dual Channel ABS', 'Vintage Thump Sound', 'Touring Saddlebags Included', 'Heavy Cruiser'],
-    description: 'The ultimate vintage cruiser for the breathtaking coastal breeze of Mirissa, Weligama, and southern beaches.',
-  },
-];
+export function getStoredFleet(): Bike[] | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(FLEET_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredFleet(vehicles: Bike[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(FLEET_STORAGE_KEY, JSON.stringify(vehicles));
+    window.dispatchEvent(new Event('opv_fleet_updated'));
+  } catch (e) {
+    console.warn('Failed to save fleet locally:', e);
+  }
+}
+
+function applyClientFilters(
+  list: Bike[],
+  params?: {
+    category?: BikeCategory;
+    transmission?: TransmissionType;
+    location?: string;
+    maxDailyRate?: number;
+  }
+): Bike[] {
+  let filtered = [...list];
+  if (params?.category) filtered = filtered.filter((b) => b.category === params.category);
+  if (params?.transmission) filtered = filtered.filter((b) => b.transmission === params.transmission);
+  if (params?.location && params.location !== 'All') {
+    filtered = filtered.filter((b) => b.location.toLowerCase() === params.location?.toLowerCase());
+  }
+  if (params?.maxDailyRate) filtered = filtered.filter((b) => b.dailyRateLkr <= params.maxDailyRate!);
+  return filtered;
+}
 
 export async function fetchBikes(params?: {
   category?: BikeCategory;
@@ -189,19 +106,116 @@ export async function fetchBikes(params?: {
 
     const res = await fetch(`${API_BASE}/bikes?${query.toString()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error('Failed to fetch from API');
-    const data = await res.json();
-    return data.length ? data : fallbackBikes;
+    const storageMode = res.headers.get('X-Storage-Mode');
+    const data: Bike[] = await res.json();
+
+    if (storageMode === 'database') {
+      if (!params) saveStoredFleet(data);
+      return data.length ? data : DEFAULT_FLEET;
+    }
+
+    // In memory/fallback mode (e.g. Vercel without DATABASE_URL), prefer browser localStorage fleet if present
+    const localFleet = getStoredFleet();
+    if (localFleet) {
+      return applyClientFilters(localFleet, params);
+    }
+    return data.length ? data : DEFAULT_FLEET;
   } catch (err) {
     console.warn('Backend API unavailable, using cached fleet data:', err);
-    let list = [...fallbackBikes];
-    if (params?.category) list = list.filter((b) => b.category === params.category);
-    if (params?.transmission) list = list.filter((b) => b.transmission === params.transmission);
-    if (params?.location && params.location !== 'All') {
-      list = list.filter((b) => b.location.toLowerCase() === params.location?.toLowerCase());
-    }
-    if (params?.maxDailyRate) list = list.filter((b) => b.dailyRateLkr <= params.maxDailyRate);
-    return list;
+    const localFleet = getStoredFleet();
+    return applyClientFilters(localFleet || DEFAULT_FLEET, params);
   }
+}
+
+export async function createVehicle(
+  payload: Omit<Bike, 'id'> & { id?: string },
+  currentFleet: Bike[]
+): Promise<{ vehicle: Bike; fleet: Bike[]; storageMode: string }> {
+  const prepared: Bike = {
+    ...payload,
+    id: payload.id || `veh-${Date.now()}`,
+    imageUrl: normalizeImageUrl(payload.imageUrl),
+    plateNumber: payload.plateNumber.trim().toUpperCase(),
+  };
+
+  let savedVehicle = prepared;
+  let storageMode = 'local';
+
+  try {
+    const res = await fetch(`${API_BASE}/bikes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(prepared),
+    });
+    if (res.ok) {
+      savedVehicle = await res.json();
+      storageMode = res.headers.get('X-Storage-Mode') || 'api';
+    }
+  } catch (e) {
+    console.warn('API vehicle create failed, persisting locally:', e);
+  }
+
+  const nextFleet = [savedVehicle, ...currentFleet.filter((v) => v.id !== savedVehicle.id)];
+  saveStoredFleet(nextFleet);
+  return { vehicle: savedVehicle, fleet: nextFleet, storageMode };
+}
+
+export async function updateVehicle(
+  id: string,
+  updates: Partial<Bike>,
+  currentFleet: Bike[]
+): Promise<{ vehicle: Bike | null; fleet: Bike[]; storageMode: string }> {
+  const preparedUpdates: Partial<Bike> = {
+    ...updates,
+    ...(updates.imageUrl !== undefined ? { imageUrl: normalizeImageUrl(updates.imageUrl) } : {}),
+    ...(updates.plateNumber !== undefined ? { plateNumber: updates.plateNumber.trim().toUpperCase() } : {}),
+  };
+
+  let updatedVehicle: Bike | null = null;
+  let storageMode = 'local';
+
+  try {
+    const res = await fetch(`${API_BASE}/bikes/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(preparedUpdates),
+    });
+    if (res.ok) {
+      updatedVehicle = await res.json();
+      storageMode = res.headers.get('X-Storage-Mode') || 'api';
+    }
+  } catch (e) {
+    console.warn('API vehicle update failed, persisting locally:', e);
+  }
+
+  const nextFleet = currentFleet.map((item) => {
+    if (item.id === id) {
+      const merged = updatedVehicle || { ...item, ...preparedUpdates };
+      updatedVehicle = merged;
+      return merged;
+    }
+    return item;
+  });
+
+  saveStoredFleet(nextFleet);
+  return { vehicle: updatedVehicle, fleet: nextFleet, storageMode };
+}
+
+export async function deleteVehicle(
+  id: string,
+  currentFleet: Bike[]
+): Promise<{ fleet: Bike[] }> {
+  try {
+    await fetch(`${API_BASE}/bikes/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  } catch (e) {
+    console.warn('API vehicle delete failed, deleting locally:', e);
+  }
+
+  const nextFleet = currentFleet.filter((item) => item.id !== id);
+  saveStoredFleet(nextFleet);
+  return { fleet: nextFleet };
 }
 
 export async function createBooking(payload: any): Promise<{ booking: Booking; whatsappLink: string }> {
@@ -250,22 +264,22 @@ export function generateDirectWhatsAppLink(data: {
   depositLkr: number;
   helmetsCount: number;
 }): string {
-  const text = `*🛵 ONEPOINT RENTER - BIKE RESERVATION*
+  const helmetLine = data.helmetsCount > 0 ? `\n*Helmets:* ${data.helmetsCount}` : '';
+  const text = `*🚘 ONEPOINT RENTER - VEHICLE RESERVATION*
 ----------------------------------------
 *Ref:* ${data.bookingReference || 'NEW-BOOKING'}
 *Name:* ${data.customerName}
 *Phone / WhatsApp:* ${data.customerPhone}
 *NIC / Passport:* ${data.customerNicOrPassport}
 
-*Bike:* ${data.bikeName}
+*Vehicle:* ${data.bikeName}
 *Pickup / Return Hub:* ${data.pickupLocation} (Denipitiya / Mirissa)
-*Dates:* ${data.startDate} to ${data.endDate} (${data.totalDays} Days)
-*Helmets:* ${data.helmetsCount}
+*Dates:* ${data.startDate} to ${data.endDate} (${data.totalDays} Days)${helmetLine}
 
 *Total Rent:* LKR ${Number(data.totalAmountLkr).toLocaleString()}
 *Deposit:* LKR ${Number(data.depositLkr).toLocaleString()}
 ----------------------------------------
-Hello OnePoint Renter! I would like to reserve this bike in Denipitiya / Mirissa. Please confirm availability!`;
+Hello OnePoint Renter! I would like to reserve this vehicle in Denipitiya / Mirissa. Please confirm availability!`;
 
   const phone = getOfficialWhatsAppNumber();
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
@@ -273,6 +287,6 @@ Hello OnePoint Renter! I would like to reserve this bike in Denipitiya / Mirissa
 
 export function generateQuickChatLink(customMessage?: string): string {
   const phone = getOfficialWhatsAppNumber();
-  const msg = customMessage || 'Hello OnePoint Renter! I want to inquire about renting a bike/scooter in Denipitiya / Mirissa.';
+  const msg = customMessage || 'Hello OnePoint Renter! I want to inquire about renting a vehicle in Denipitiya / Mirissa.';
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
 }

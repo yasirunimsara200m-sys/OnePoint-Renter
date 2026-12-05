@@ -22,9 +22,14 @@ export class CreateBikeDto {
   @IsEnum(BikeCategory)
   category: BikeCategory;
 
+  @ApiPropertyOptional({ example: 'Scooter' })
+  @IsOptional()
+  @IsString()
+  vehicleType?: string;
+
   @ApiProperty({ example: 110 })
   @IsInt()
-  @Min(50)
+  @Min(0)
   engineCapacity: number;
 
   @ApiProperty({ enum: TransmissionType, example: TransmissionType.AUTOMATIC })
@@ -79,6 +84,37 @@ export class UpdateBikeDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsString()
+  brand?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  modelYear?: number;
+
+  @ApiPropertyOptional({ enum: BikeCategory })
+  @IsOptional()
+  @IsEnum(BikeCategory)
+  category?: BikeCategory;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  vehicleType?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  engineCapacity?: number;
+
+  @ApiPropertyOptional({ enum: TransmissionType })
+  @IsOptional()
+  @IsEnum(TransmissionType)
+  transmission?: TransmissionType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsNumber()
   dailyRateLkr?: number;
 
@@ -86,6 +122,16 @@ export class UpdateBikeDto {
   @IsOptional()
   @IsNumber()
   weeklyRateLkr?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  depositLkr?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  plateNumber?: string;
 
   @ApiPropertyOptional({ enum: BikeStatus })
   @IsOptional()

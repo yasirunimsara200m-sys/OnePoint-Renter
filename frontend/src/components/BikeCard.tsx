@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Bike } from '../types';
+import { Bike, formatTransmissionLabel, getCategoryMeta } from '../types';
 import {
   MapPin,
   Gauge,
@@ -11,6 +11,7 @@ import {
   Check,
 } from 'lucide-react';
 import { generateDirectWhatsAppLink } from '../lib/api';
+import VehicleImage from './VehicleImage';
 
 interface BikeCardProps {
   bike: Bike;
@@ -18,8 +19,7 @@ interface BikeCardProps {
 }
 
 export default function BikeCard({ bike, onBookNow }: BikeCardProps) {
-  const isScooter = bike.category === 'SCOOTER';
-  const isAdventure = bike.category === 'ADVENTURE';
+  const categoryMeta = getCategoryMeta(bike.category, bike.vehicleType);
 
   // Quick 1-click WhatsApp link generator
   const tomorrow = new Date();
@@ -38,22 +38,18 @@ export default function BikeCard({ bike, onBookNow }: BikeCardProps) {
     totalDays: 2,
     totalAmountLkr: bike.dailyRateLkr * 2,
     depositLkr: bike.depositLkr,
-    helmetsCount: 1,
+    helmetsCount: categoryMeta.isTwoWheeler ? 1 : 0,
   });
 
   return (
     <div className="group bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/80 hover:border-orange-300 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between">
       {/* Image & Badges Container */}
       <div className="relative aspect-[4/3] sm:aspect-[16/10] overflow-hidden bg-slate-100">
-        <img
+        <VehicleImage
           src={bike.imageUrl}
           alt={bike.name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src =
-              'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80';
-          }}
         />
 
         {/* Location Badge (Compact on mobile) */}
@@ -65,15 +61,9 @@ export default function BikeCard({ bike, onBookNow }: BikeCardProps) {
         {/* Category Pill */}
         <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
           <span
-            className={`text-[9px] sm:text-xs font-extrabold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-sm text-white ${
-              isScooter
-                ? 'bg-orange-500'
-                : isAdventure
-                ? 'bg-purple-600'
-                : 'bg-blue-600'
-            }`}
+            className={`text-[9px] sm:text-xs font-extrabold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-sm text-white ${categoryMeta.badgeColor}`}
           >
-            {isScooter ? 'Auto' : isAdventure ? 'Cruiser' : 'Manual'}
+            {categoryMeta.displayLabel}
           </span>
         </div>
 
@@ -108,14 +98,18 @@ export default function BikeCard({ bike, onBookNow }: BikeCardProps) {
 
           {/* Compact Specs Row */}
           <div className="flex items-center gap-2 sm:gap-4 mt-2 sm:mt-3.5 py-1.5 sm:py-2 border-y border-slate-100 text-[10px] sm:text-xs text-slate-600 font-medium">
-            <div className="flex items-center gap-1">
-              <Gauge className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-orange-500 shrink-0" />
-              <span>{bike.engineCapacity}cc</span>
-            </div>
-            <span>•</span>
+            {bike.engineCapacity > 0 && (
+              <>
+                <div className="flex items-center gap-1">
+                  <Gauge className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-orange-500 shrink-0" />
+                  <span>{bike.engineCapacity}cc</span>
+                </div>
+                <span>•</span>
+              </>
+            )}
             <div className="flex items-center gap-1">
               <Cog className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-orange-500 shrink-0" />
-              <span>{bike.transmission === 'AUTOMATIC' ? 'Automatic' : 'Manual'}</span>
+              <span>{formatTransmissionLabel(bike.transmission)}</span>
             </div>
           </div>
 

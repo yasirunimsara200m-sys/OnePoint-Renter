@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Bike } from '../types';
+import { Bike, getCategoryMeta } from '../types';
 import {
   X,
   Calendar,
@@ -16,6 +16,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { createBooking } from '../lib/api';
+import VehicleImage from './VehicleImage';
 
 interface BookingModalProps {
   bike: Bike | null;
@@ -24,6 +25,9 @@ interface BookingModalProps {
 
 export default function BookingModal({ bike, onClose }: BookingModalProps) {
   if (!bike) return null;
+
+  const categoryMeta = getCategoryMeta(bike.category, bike.vehicleType);
+  const isTwoWheeler = categoryMeta.isTwoWheeler;
 
   // Defaults: tomorrow to 3 days later
   const today = new Date();
@@ -77,7 +81,8 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
     }
 
     const baseRental = Math.round(dailyRate * totalDays);
-    const extraHelmets = Math.max(0, helmetsCount - 1);
+    const effectiveHelmets = isTwoWheeler ? helmetsCount : 0;
+    const extraHelmets = Math.max(0, effectiveHelmets - 1);
     const helmetFee = extraHelmets * 250 * totalDays;
     const totalAmount = baseRental + helmetFee;
 
@@ -90,7 +95,7 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
       totalAmount,
       deposit: bike.depositLkr,
     };
-  }, [startDate, endDate, helmetsCount, bike]);
+  }, [startDate, endDate, helmetsCount, bike, isTwoWheeler]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +120,7 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
         dropoffLocation,
         startDate: new Date(startDate).toISOString(),
         endDate: new Date(endDate).toISOString(),
-        helmetsCount,
+        helmetsCount: isTwoWheeler ? helmetsCount : 0,
         notes,
         totalAmountLkr: calculation.totalAmount,
         depositLkr: calculation.deposit,
@@ -146,7 +151,7 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 flex items-start justify-between">
           <div className="flex items-center gap-4">
-            <img
+            <VehicleImage
               src={bike.imageUrl}
               alt={bike.name}
               className="w-16 h-16 rounded-2xl object-cover border-2 border-orange-500/80 shadow-md"
@@ -154,7 +159,7 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs bg-orange-500 text-white font-bold px-2 py-0.5 rounded-full">
-                  {bike.category}
+                  {categoryMeta.displayLabel}
                 </span>
                 <span className="text-xs text-orange-300 font-semibold flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-orange-400" />
@@ -318,36 +323,38 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
                 </div>
               </div>
 
-              {/* Helmets count */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Helmets Needed
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setHelmetsCount(1)}
-                    className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                      helmetsCount === 1
-                        ? 'border-orange-500 bg-orange-50 text-orange-700'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span>1 Helmet (Free Included)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHelmetsCount(2)}
-                    className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                      helmetsCount === 2
-                        ? 'border-orange-500 bg-orange-50 text-orange-700'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span>2 Helmets (+LKR 250/day)</span>
-                  </button>
+              {/* Helmets count (for two-wheelers) */}
+              {isTwoWheeler && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Helmets Needed
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setHelmetsCount(1)}
+                      className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                        helmetsCount === 1
+                          ? 'border-orange-500 bg-orange-50 text-orange-700'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>1 Helmet (Free Included)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHelmetsCount(2)}
+                      className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
+                        helmetsCount === 2
+                          ? 'border-orange-500 bg-orange-50 text-orange-700'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>2 Helmets (+LKR 250/day)</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Customer Information */}

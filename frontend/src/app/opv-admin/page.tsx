@@ -33,34 +33,54 @@ import {
   Gauge,
   Clock,
   ChevronRight,
+  Upload,
 } from 'lucide-react';
-import { fallbackBikes, getOfficialWhatsAppNumber, setOfficialWhatsAppNumber, formatPhoneNumber } from '../../lib/api';
-import { Bike as BikeType, Booking, BikeStatus, BookingStatus } from '../../types';
+import {
+  fallbackBikes,
+  fetchBikes,
+  createVehicle,
+  updateVehicle,
+  deleteVehicle,
+  getOfficialWhatsAppNumber,
+  setOfficialWhatsAppNumber,
+  formatPhoneNumber,
+} from '../../lib/api';
+import {
+  Bike as BikeType,
+  Booking,
+  BikeStatus,
+  BookingStatus,
+  VEHICLE_CATEGORIES,
+  getCategoryMeta,
+  formatTransmissionLabel,
+} from '../../types';
+import { normalizeImageUrl } from '../../lib/image';
+import VehicleImage from '../../components/VehicleImage';
 
 const PRESET_IMAGE_LINKS = [
   {
-    name: 'Honda Dio (Yellow/Black)',
+    name: 'Scooter (Dio)',
     url: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80',
   },
   {
-    name: 'Yamaha Ray ZR (Blue)',
+    name: 'Sport Scooter',
     url: 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=800&q=80',
   },
   {
-    name: 'TVS Ntorq Race (Red/Black)',
-    url: 'https://images.unsplash.com/photo-1609630875171-b1321377ee65?auto=format&fit=crop&w=800&q=80',
-  },
-  {
-    name: 'Yamaha FZ-S (Matte Black)',
+    name: 'Gear Bike (FZ-S)',
     url: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=800&q=80',
   },
   {
-    name: 'Bajaj Pulsar 150 (Neon Red)',
-    url: 'https://images.unsplash.com/photo-1591637333184-19aa84b3e01f?auto=format&fit=crop&w=800&q=80',
+    name: 'Cruiser 350',
+    url: 'https://images.unsplash.com/photo-1615172282427-9a57ef2d142e?auto=format&fit=crop&w=800&q=80',
   },
   {
-    name: 'Royal Enfield Classic 350',
-    url: 'https://images.unsplash.com/photo-1615172282427-9a57ef2d142e?auto=format&fit=crop&w=800&q=80',
+    name: 'Car / Sedan',
+    url: 'https://images.unsplash.com/photo-1549317661-bd82d8ce0db2?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    name: 'SUV / 4x4',
+    url: 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=800&q=80',
   },
 ];
 
@@ -147,7 +167,7 @@ export default function OpvAdminPage() {
   const [adminWhatsAppNumber, setAdminWhatsAppNumber] = useState('94770000000');
   const [whatsAppSaveMessage, setWhatsAppSaveMessage] = useState('');
 
-  // Check persistent session & load settings on client mount
+  // Check persistent session & load settings/fleet on client mount
   useEffect(() => {
     setIsClient(true);
     try {
@@ -159,6 +179,14 @@ export default function OpvAdminPage() {
     } catch (e) {
       console.warn('Storage unavailable', e);
     }
+
+    fetchBikes()
+      .then((list) => {
+        if (list && list.length > 0) {
+          setBikes(list);
+        }
+      })
+      .catch((err) => console.warn('Failed to load fleet in admin:', err));
   }, []);
 
   const handleSaveWhatsAppNumber = (e: React.FormEvent) => {
@@ -178,16 +206,19 @@ export default function OpvAdminPage() {
   const [bookings, setBookings] = useState<Booking[]>(initialMockBookings);
   const [bikes, setBikes] = useState<BikeType[]>(fallbackBikes);
 
-  // Add / Edit Bike Modal State
+  // Add / Edit Vehicle Modal State
   const [showBikeModal, setShowBikeModal] = useState(false);
   const [editingBikeId, setEditingBikeId] = useState<string | null>(null);
   const [imageLoadError, setImageLoadError] = useState(false);
+  const [savingVehicle, setSavingVehicle] = useState(false);
+  const [fleetBannerMsg, setFleetBannerMsg] = useState('');
 
   const [bikeForm, setBikeForm] = useState({
     name: '',
-    brand: 'Honda',
+    brand: '',
     modelYear: 2024,
     category: 'SCOOTER' as any,
+    vehicleType: '',
     engineCapacity: 110,
     transmission: 'AUTOMATIC' as any,
     dailyRateLkr: 2500,
@@ -196,6 +227,7 @@ export default function OpvAdminPage() {
     plateNumber: '',
     imageUrl: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80',
     description: '',
+    featuresText: 'Insured, Well Maintained, WhatsApp Instant Booking',
   });
 
   const handleLogin = (e: React.FormEvent) => {
@@ -227,9 +259,10 @@ export default function OpvAdminPage() {
     setImageLoadError(false);
     setBikeForm({
       name: '',
-      brand: 'Honda',
-      modelYear: 2024,
+      brand: '',
+      modelYear: new Date().getFullYear(),
       category: 'SCOOTER',
+      vehicleType: '',
       engineCapacity: 110,
       transmission: 'AUTOMATIC',
       dailyRateLkr: 2500,
@@ -238,6 +271,7 @@ export default function OpvAdminPage() {
       plateNumber: '',
       imageUrl: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80',
       description: '',
+      featuresText: 'Insured, Well Maintained, WhatsApp Instant Booking',
     });
     setShowBikeModal(true);
   };
@@ -250,6 +284,7 @@ export default function OpvAdminPage() {
       brand: bike.brand,
       modelYear: bike.modelYear,
       category: bike.category,
+      vehicleType: bike.vehicleType || '',
       engineCapacity: bike.engineCapacity,
       transmission: bike.transmission,
       dailyRateLkr: bike.dailyRateLkr,
@@ -258,58 +293,102 @@ export default function OpvAdminPage() {
       plateNumber: bike.plateNumber,
       imageUrl: bike.imageUrl,
       description: bike.description || '',
+      featuresText: (bike.features || []).join(', '),
     });
     setShowBikeModal(true);
   };
 
-  const handleBikeFormSubmit = (e: React.FormEvent) => {
+  const handleLocalImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxWidth = 900;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          setBikeForm((prev) => ({ ...prev, imageUrl: dataUrl }));
+          setImageLoadError(false);
+        }
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleBikeFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bikeForm.name || !bikeForm.plateNumber || !bikeForm.imageUrl) {
-      alert('Please provide Bike Name, Plate Number, and Image URL.');
+    const cleanedUrl = normalizeImageUrl(bikeForm.imageUrl);
+    if (!bikeForm.name.trim() || !bikeForm.plateNumber.trim() || !cleanedUrl) {
+      alert('Please provide Vehicle Model Name, Plate Number, and a Photo Link.');
       return;
     }
 
-    if (editingBikeId) {
-      setBikes((prev) =>
-        prev.map((b) =>
-          b.id === editingBikeId
-            ? {
-                ...b,
-                ...bikeForm,
-              }
-            : b
-        )
-      );
-    } else {
-      const newCreated: BikeType = {
-        id: `bike-${Date.now()}`,
-        ...bikeForm,
-        status: 'AVAILABLE',
-        features: ['1 Free Helmet Included', 'Insured', 'Mobile Mount'],
-      };
-      setBikes([newCreated, ...bikes]);
-    }
+    setSavingVehicle(true);
+    const features = bikeForm.featuresText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-    setShowBikeModal(false);
+    const payload = {
+      name: bikeForm.name.trim(),
+      brand: bikeForm.brand.trim() || 'OnePoint',
+      modelYear: Number(bikeForm.modelYear) || new Date().getFullYear(),
+      category: bikeForm.category,
+      vehicleType: bikeForm.vehicleType.trim() || undefined,
+      engineCapacity: Number(bikeForm.engineCapacity) || 0,
+      transmission: bikeForm.transmission,
+      dailyRateLkr: Number(bikeForm.dailyRateLkr) || 2500,
+      depositLkr: Number(bikeForm.depositLkr) || 5000,
+      location: bikeForm.location.trim() || 'Denipitiya',
+      plateNumber: bikeForm.plateNumber.trim().toUpperCase(),
+      imageUrl: cleanedUrl,
+      description: bikeForm.description.trim() || undefined,
+      features: features.length > 0 ? features : ['Insured', 'Well Maintained'],
+    };
+
+    try {
+      if (editingBikeId) {
+        const { fleet } = await updateVehicle(editingBikeId, payload, bikes);
+        setBikes(fleet);
+        setFleetBannerMsg(`✓ Updated "${payload.name}" and synced to live site.`);
+      } else {
+        const { fleet } = await createVehicle(
+          { ...payload, status: 'AVAILABLE' },
+          bikes
+        );
+        setBikes(fleet);
+        setFleetBannerMsg(`✓ Added "${payload.name}" to fleet and published to live site.`);
+      }
+      setShowBikeModal(false);
+      setActiveNav('FLEET');
+      setTimeout(() => setFleetBannerMsg(''), 5000);
+    } finally {
+      setSavingVehicle(false);
+    }
   };
 
-  const handleDeleteBike = (bikeId: string) => {
-    if (confirm('Are you sure you want to remove this bike from the fleet?')) {
-      setBikes(bikes.filter((b) => b.id !== bikeId));
+  const handleDeleteBike = async (bikeId: string) => {
+    if (confirm('Are you sure you want to remove this vehicle from the fleet?')) {
+      const { fleet } = await deleteVehicle(bikeId, bikes);
+      setBikes(fleet);
     }
   };
 
-  const handleToggleBikeStatus = (bikeId: string) => {
-    setBikes((prev) =>
-      prev.map((b) => {
-        if (b.id === bikeId) {
-          const nextStatus: BikeStatus =
-            b.status === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE';
-          return { ...b, status: nextStatus };
-        }
-        return b;
-      })
-    );
+  const handleToggleBikeStatus = async (bikeId: string) => {
+    const target = bikes.find((b) => b.id === bikeId);
+    if (!target) return;
+    const nextStatus: BikeStatus =
+      target.status === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE';
+    const { fleet } = await updateVehicle(bikeId, { status: nextStatus }, bikes);
+    setBikes(fleet);
   };
 
   const handleUpdateBookingStatus = (bookingId: string, newStatus: BookingStatus) => {
@@ -636,7 +715,7 @@ export default function OpvAdminPage() {
               className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs py-2.5 px-4 rounded-xl shadow-md transition-all active:scale-95"
             >
               <Plus className="w-4 h-4" />
-              <span>Add Bike via Link</span>
+              <span>Add Vehicle via Link</span>
             </button>
           </div>
         </div>
@@ -652,7 +731,7 @@ export default function OpvAdminPage() {
                   <span>Total Fleet</span>
                   <Bike className="w-4 h-4 text-orange-400" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-white">{totalFleet} Bikes</div>
+                <div className="text-2xl sm:text-3xl font-black text-white">{totalFleet} Vehicles</div>
                 <span className="text-[11px] text-emerald-400 font-bold">{availableBikes} Available for rent</span>
               </div>
 
@@ -750,7 +829,7 @@ export default function OpvAdminPage() {
                   >
                     <span className="flex items-center gap-2">
                       <Plus className="w-4 h-4 text-orange-400" />
-                      Add New Bike via Link
+                      Add New Vehicle via Link
                     </span>
                     <ChevronRight className="w-4 h-4 text-slate-500" />
                   </button>
@@ -1004,14 +1083,21 @@ export default function OpvAdminPage() {
         {/* 3. FLEET VIEW (WITH PHOTO LINK INPUT & LIVE PREVIEW) */}
         {activeNav === 'FLEET' && (
           <div className="space-y-6">
+            {fleetBannerMsg && (
+              <div className="bg-emerald-950/80 border border-emerald-600 text-emerald-200 text-xs p-3.5 rounded-2xl flex items-center gap-2 font-semibold">
+                <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{fleetBannerMsg}</span>
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-5 rounded-3xl">
               <div>
                 <h3 className="font-bold text-sm text-white flex items-center gap-2">
                   <ImageIcon className="w-4 h-4 text-orange-400" />
-                  Bike Photo Link Management
+                  Vehicle Fleet & Photo Link Management
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Paste any direct image URL to instantly preview and attach the bike photo.
+                  Add any vehicle (Scooters, Gear Bikes, Cars, Tuk-Tuks, SUVs, Vans) using any image URL or upload.
                 </p>
               </div>
               <button
@@ -1019,30 +1105,31 @@ export default function OpvAdminPage() {
                 className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs py-2.5 px-4 rounded-xl shadow-md transition-all self-start sm:self-auto shrink-0"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add New Bike via Link</span>
+                <span>Add New Vehicle via Link</span>
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {bikes.map((bike) => (
+              {bikes.map((bike) => {
+                const catMeta = getCategoryMeta(bike.category, bike.vehicleType);
+                return (
                 <div
                   key={bike.id}
                   className="bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-sm hover:border-slate-700 transition-all flex flex-col justify-between"
                 >
                   <div className="relative aspect-[16/10] bg-slate-800">
-                    <img
+                    <VehicleImage
                       src={bike.imageUrl}
                       alt={bike.name}
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80';
-                      }}
                     />
                     <div className="absolute top-2 left-2 bg-slate-950/90 text-white text-[11px] font-bold px-2.5 py-1 rounded-md backdrop-blur-sm font-mono border border-slate-700">
                       {bike.plateNumber}
                     </div>
-                    <div className="absolute top-2 right-2">
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full text-white shadow-sm ${catMeta.badgeColor}`}>
+                        {catMeta.displayLabel}
+                      </span>
                       <span
                         className={`text-[11px] font-bold px-2.5 py-1 rounded-full text-white shadow-sm ${
                           bike.status === 'AVAILABLE' ? 'bg-emerald-500' : 'bg-slate-700'
@@ -1060,7 +1147,7 @@ export default function OpvAdminPage() {
                         <span className="text-xs text-slate-400 font-mono">{bike.modelYear}</span>
                       </div>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Hub: <strong className="text-slate-200">{bike.location}</strong> | {bike.engineCapacity}cc | {bike.transmission}
+                        Hub: <strong className="text-slate-200">{bike.location}</strong>{bike.engineCapacity > 0 ? ` | ${bike.engineCapacity}cc` : ''} | {formatTransmissionLabel(bike.transmission)}
                       </p>
                     </div>
 
@@ -1091,7 +1178,7 @@ export default function OpvAdminPage() {
                         className="text-xs font-bold py-2 px-2 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-200 transition-colors flex items-center justify-center gap-1"
                       >
                         <Edit className="w-3 h-3 text-orange-400" />
-                        <span>Edit Link</span>
+                        <span>Edit</span>
                       </button>
                       <button
                         onClick={() => handleToggleBikeStatus(bike.id)}
@@ -1109,7 +1196,8 @@ export default function OpvAdminPage() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1263,17 +1351,17 @@ export default function OpvAdminPage() {
 
       </main>
 
-      {/* ADD / EDIT BIKE MODAL WITH LIVE PHOTO PREVIEW VIA LINK */}
+      {/* ADD / EDIT VEHICLE MODAL WITH UNIVERSAL PHOTO LINK & LIVE PREVIEW */}
       {showBikeModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 rounded-3xl shadow-2xl border border-slate-800 max-w-xl w-full p-6 space-y-5 text-slate-100">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-4">
+          <div className="bg-slate-900 rounded-3xl shadow-2xl border border-slate-800 max-w-xl w-full my-auto max-h-[92vh] overflow-y-auto p-6 space-y-5 text-slate-100">
             <div className="flex justify-between items-center border-b border-slate-800 pb-3">
               <div>
                 <h3 className="font-bold text-lg text-white">
-                  {editingBikeId ? 'Edit Bike Details & Photo Link' : 'Add New Bike via Photo Link'}
+                  {editingBikeId ? 'Edit Vehicle Details & Photo' : 'Add Any Vehicle via Photo Link'}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Enter the direct photo URL to preview and save.
+                  Paste any photo URL (Google Drive, web link, direct image) or upload a file from your device.
                 </p>
               </div>
               <button
@@ -1286,15 +1374,28 @@ export default function OpvAdminPage() {
 
             <form onSubmit={handleBikeFormSubmit} className="space-y-4 text-xs">
               
-              {/* IMAGE URL INPUT & LIVE PREVIEW BOX */}
-              <div className="space-y-2 bg-slate-950 p-4 rounded-2xl border border-slate-800">
-                <label className="block font-bold text-slate-200">
-                  Bike Photo Image Link (URL) <span className="text-orange-500">*</span>
-                </label>
+              {/* UNIVERSAL IMAGE LINK INPUT & LIVE PREVIEW BOX */}
+              <div className="space-y-2.5 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-bold text-slate-200">
+                    Vehicle Photo Link (Any URL) <span className="text-orange-500">*</span>
+                  </label>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors">
+                    <Upload className="w-3 h-3 text-orange-400" />
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleLocalImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
                 <div className="flex gap-2">
                   <input
-                    type="url"
-                    placeholder="https://example.com/bike-photo.jpg"
+                    type="text"
+                    placeholder="Paste any photo link (https://..., Google Drive, Dropbox, Imgur...)"
                     value={bikeForm.imageUrl}
                     onChange={(e) => {
                       setBikeForm({ ...bikeForm, imageUrl: e.target.value });
@@ -1303,6 +1404,19 @@ export default function OpvAdminPage() {
                     required
                     className="flex-1 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500 bg-slate-900 text-white"
                   />
+                  {bikeForm.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBikeForm({ ...bikeForm, imageUrl: normalizeImageUrl(bikeForm.imageUrl) });
+                        setImageLoadError(false);
+                      }}
+                      className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-2 rounded-xl font-bold shrink-0"
+                      title="Refresh & clean link"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 text-orange-400" />
+                    </button>
+                  )}
                 </div>
 
                 {/* Quick Presets */}
@@ -1333,20 +1447,23 @@ export default function OpvAdminPage() {
                     Live Photo Preview:
                   </span>
                   <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-900 border-2 border-dashed border-slate-700 flex items-center justify-center">
-                    {bikeForm.imageUrl && !imageLoadError ? (
-                      <img
+                    {bikeForm.imageUrl.trim() && !imageLoadError ? (
+                      <VehicleImage
                         src={bikeForm.imageUrl}
                         alt="Preview"
                         className="w-full h-full object-cover"
-                        onError={() => setImageLoadError(true)}
+                        loading="eager"
+                        useFallbackOnFinalError={false}
+                        onLoadSuccess={() => setImageLoadError(false)}
+                        onFinalError={() => setImageLoadError(true)}
                       />
                     ) : (
                       <div className="text-center p-4 text-slate-500">
                         <ImageIcon className="w-8 h-8 mx-auto mb-1 text-slate-600" />
                         <p className="text-[11px]">
                           {imageLoadError
-                            ? '⚠️ Invalid Image URL. Please provide a valid photo link.'
-                            : 'Paste a photo URL to see the live preview'}
+                            ? '⚠️ Preview failed (webpage URL instead of an image, or private link). Make sure it links directly to an image or is publicly shared.'
+                            : 'Paste any photo URL or click Upload Photo to see live preview'}
                         </p>
                       </div>
                     )}
@@ -1354,13 +1471,13 @@ export default function OpvAdminPage() {
                 </div>
               </div>
 
-              {/* Bike Basic Info */}
+              {/* Vehicle Basic Info */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-300 mb-1">Bike Model Name</label>
+                  <label className="block font-bold text-slate-300 mb-1">Vehicle Model Name *</label>
                   <input
                     type="text"
-                    placeholder="e.g. Honda Dio 110"
+                    placeholder="e.g. Honda Dio / Suzuki Alto / Bajaj RE"
                     value={bikeForm.name}
                     onChange={(e) => setBikeForm({ ...bikeForm, name: e.target.value })}
                     required
@@ -1368,10 +1485,10 @@ export default function OpvAdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-300 mb-1">Brand</label>
+                  <label className="block font-bold text-slate-300 mb-1">Brand *</label>
                   <input
                     type="text"
-                    placeholder="Honda / Yamaha / TVS / Bajaj"
+                    placeholder="Honda / Toyota / Suzuki / Bajaj"
                     value={bikeForm.brand}
                     onChange={(e) => setBikeForm({ ...bikeForm, brand: e.target.value })}
                     required
@@ -1388,11 +1505,42 @@ export default function OpvAdminPage() {
                     onChange={(e) => setBikeForm({ ...bikeForm, category: e.target.value as any })}
                     className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
                   >
-                    <option value="SCOOTER">Scooter (Automatic)</option>
-                    <option value="GEAR_BIKE">Gear Bike (Manual)</option>
-                    <option value="ADVENTURE">Adventure Cruiser</option>
+                    {VEHICLE_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Transmission</label>
+                  <select
+                    value={bikeForm.transmission}
+                    onChange={(e) => setBikeForm({ ...bikeForm, transmission: e.target.value as any })}
+                    className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
+                  >
+                    <option value="AUTOMATIC">Automatic</option>
+                    <option value="MANUAL">Manual</option>
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="ELECTRIC">Electric</option>
+                  </select>
+                </div>
+              </div>
+
+              {bikeForm.category === 'OTHER' && (
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Custom Vehicle Type Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Quad Bike, Mini Van, Bicycle, Safari Jeep"
+                    value={bikeForm.vehicleType}
+                    onChange={(e) => setBikeForm({ ...bikeForm, vehicleType: e.target.value })}
+                    className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-300 mb-1">Hub Location</label>
                   <select
@@ -1404,13 +1552,36 @@ export default function OpvAdminPage() {
                     <option value="Mirissa">Mirissa (Beach Hub)</option>
                   </select>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-300 mb-1">Daily Rate (LKR)</label>
+                  <label className="block font-bold text-slate-300 mb-1">Engine (cc)</label>
                   <input
                     type="number"
+                    min={0}
+                    placeholder="110, 1000, or 0"
+                    value={bikeForm.engineCapacity}
+                    onChange={(e) => setBikeForm({ ...bikeForm, engineCapacity: Number(e.target.value) })}
+                    className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Model Year</label>
+                  <input
+                    type="number"
+                    min={1990}
+                    max={2035}
+                    value={bikeForm.modelYear}
+                    onChange={(e) => setBikeForm({ ...bikeForm, modelYear: Number(e.target.value) })}
+                    className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Daily Rate (LKR) *</label>
+                  <input
+                    type="number"
+                    min={100}
                     value={bikeForm.dailyRateLkr}
                     onChange={(e) => setBikeForm({ ...bikeForm, dailyRateLkr: Number(e.target.value) })}
                     required
@@ -1418,10 +1589,21 @@ export default function OpvAdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-300 mb-1">Plate Number</label>
+                  <label className="block font-bold text-slate-300 mb-1">Deposit (LKR)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={bikeForm.depositLkr}
+                    onChange={(e) => setBikeForm({ ...bikeForm, depositLkr: Number(e.target.value) })}
+                    required
+                    className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Plate Number *</label>
                   <input
                     type="text"
-                    placeholder="WP BDF-1234"
+                    placeholder="SP BDF-1234"
                     value={bikeForm.plateNumber}
                     onChange={(e) => setBikeForm({ ...bikeForm, plateNumber: e.target.value })}
                     required
@@ -1430,13 +1612,42 @@ export default function OpvAdminPage() {
                 </div>
               </div>
 
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">Description (Optional)</label>
+                <textarea
+                  rows={2}
+                  placeholder="Short description about condition, mileage, AC, helmets, or luggage space..."
+                  value={bikeForm.description}
+                  onChange={(e) => setBikeForm({ ...bikeForm, description: e.target.value })}
+                  className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">Features (Comma-separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Air Conditioned, USB Charger, Insured, Free Phone Mount"
+                  value={bikeForm.featuresText}
+                  onChange={(e) => setBikeForm({ ...bikeForm, featuresText: e.target.value })}
+                  className="w-full border border-slate-700 rounded-xl px-3 py-2 bg-slate-900 text-white"
+                />
+              </div>
+
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full bg-orange-500 hover:bg-orange-600 text-white font-extrabold py-3 rounded-2xl transition-all shadow-md text-sm active:scale-95 flex items-center justify-center gap-2"
+                  disabled={savingVehicle}
+                  className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-extrabold py-3 rounded-2xl transition-all shadow-md text-sm active:scale-95 flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{editingBikeId ? 'Update Bike' : 'Save & Add Bike to Fleet'}</span>
+                  <span>
+                    {savingVehicle
+                      ? 'Saving Vehicle...'
+                      : editingBikeId
+                      ? 'Update Vehicle'
+                      : 'Save & Add Vehicle to Fleet'}
+                  </span>
                 </button>
               </div>
             </form>

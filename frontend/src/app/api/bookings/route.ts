@@ -21,7 +21,7 @@ export async function POST(request: Request) {
       endDate: body.endDate,
       totalDays: Number(body.totalDays) || 1,
       dailyRateLkr: Number(body.dailyRateLkr) || 2500,
-      helmetsCount: Number(body.helmetsCount) || 1,
+      helmetsCount: body.helmetsCount !== undefined ? Number(body.helmetsCount) : 1,
       helmetFeeLkr: Number(body.helmetFeeLkr) || 0,
       totalAmountLkr: Number(body.totalAmountLkr) || 2500,
       depositLkr: Number(body.depositLkr) || 5000,
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
     const whatsappLink = generateDirectWhatsAppLink({
       bookingReference: bookingRef,
-      bikeName: body.bikeName || 'Bike',
+      bikeName: body.bikeName || 'Vehicle',
       customerName: body.customerName,
       customerPhone: body.customerPhone,
       customerNicOrPassport: body.customerNicOrPassport,
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       totalDays: Number(body.totalDays) || 1,
       totalAmountLkr: Number(body.totalAmountLkr) || 2500,
       depositLkr: Number(body.depositLkr) || 5000,
-      helmetsCount: Number(body.helmetsCount) || 1,
+      helmetsCount: body.helmetsCount !== undefined ? Number(body.helmetsCount) : 1,
     });
 
     return NextResponse.json({ booking, whatsappLink }, { status: 201 });

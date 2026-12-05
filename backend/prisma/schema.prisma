@@ -19,11 +19,19 @@ enum BikeCategory {
   SCOOTER
   GEAR_BIKE
   ADVENTURE
+  TUK_TUK
+  CAR
+  SUV
+  VAN
+  ELECTRIC
+  OTHER
 }
 
 enum TransmissionType {
   AUTOMATIC
   MANUAL
+  HYBRID
+  ELECTRIC
 }
 
 enum BikeStatus {
@@ -65,7 +73,8 @@ model Bike {
   brand          String
   modelYear      Int
   category       BikeCategory     @default(SCOOTER)
-  engineCapacity Int              // in cc, e.g. 110, 125, 150
+  vehicleType    String?          // Optional custom vehicle label e.g. "Car", "Tuk-Tuk", "Van", "Scooter"
+  engineCapacity Int              // in cc, e.g. 110, 125, 150, 1000, or 0 for EV/bicycle
   transmission   TransmissionType @default(AUTOMATIC)
   dailyRateLkr   Float
   weeklyRateLkr  Float?

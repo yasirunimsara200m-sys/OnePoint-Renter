@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Bike } from '../types';
+import { Bike, VEHICLE_CATEGORIES } from '../types';
 import { fetchBikes, fallbackBikes, generateQuickChatLink } from '../lib/api';
 import BikeCard from '../components/BikeCard';
 import BookingModal from '../components/BookingModal';
@@ -49,7 +49,29 @@ export default function HomePage() {
       }
     }
     load();
+
+    const handleFleetChange = () => {
+      load();
+    };
+    window.addEventListener('opv_fleet_updated', handleFleetChange);
+    window.addEventListener('storage', handleFleetChange);
+    return () => {
+      window.removeEventListener('opv_fleet_updated', handleFleetChange);
+      window.removeEventListener('storage', handleFleetChange);
+    };
   }, []);
+
+  const availableCategoryTabs = useMemo(() => {
+    const presentCategories = new Set(bikes.map((b) => b.category));
+    const core = ['SCOOTER', 'GEAR_BIKE', 'ADVENTURE'];
+    const tabs = [{ id: 'ALL', label: 'All Vehicles' }];
+    for (const cat of VEHICLE_CATEGORIES) {
+      if (core.includes(cat.id) || presentCategories.has(cat.id)) {
+        tabs.push({ id: cat.id, label: cat.shortLabel });
+      }
+    }
+    return tabs;
+  }, [bikes]);
 
   const filteredBikes = useMemo(() => {
     return bikes.filter((b) => {
@@ -58,11 +80,14 @@ export default function HomePage() {
       const matchLocation =
         selectedLocation === 'ALL' ||
         b.location.toLowerCase() === selectedLocation.toLowerCase();
+      const q = searchQuery.toLowerCase();
       const matchSearch =
-        searchQuery === '' ||
-        b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.location.toLowerCase().includes(searchQuery.toLowerCase());
+        q === '' ||
+        b.name.toLowerCase().includes(q) ||
+        b.brand.toLowerCase().includes(q) ||
+        b.location.toLowerCase().includes(q) ||
+        b.category.toLowerCase().includes(q) ||
+        (b.vehicleType && b.vehicleType.toLowerCase().includes(q));
 
       return matchCategory && matchLocation && matchSearch;
     });
@@ -174,10 +199,12 @@ export default function HomePage() {
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
                 >
-                  <option value="ALL">All Bikes & Scooters</option>
-                  <option value="SCOOTER">Automatic Scooters (Dio, RayZR)</option>
-                  <option value="GEAR_BIKE">Manual Gear Bikes (FZ-S, Pulsar)</option>
-                  <option value="ADVENTURE">Adventure Cruiser (Royal Enfield)</option>
+                  <option value="ALL">All Vehicles (Bikes, Scooters, Cars...)</option>
+                  {VEHICLE_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -200,12 +227,12 @@ export default function HomePage() {
               {/* Search by model */}
               <div>
                 <label className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  3. Search Bike Model
+                  3. Search Vehicle Model
                 </label>
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="e.g. Dio, RayZR, FZ..."
+                    placeholder="e.g. Dio, Tuk-Tuk, Car, FZ..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl sm:rounded-2xl pl-9 pr-3 py-2.5 sm:pl-10 sm:pr-3.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -238,12 +265,7 @@ export default function HomePage() {
 
           {/* Category Filter Pills (Horizontal scrollable on mobile) */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 -mx-1 px-1">
-            {[
-              { id: 'ALL', label: 'All Bikes' },
-              { id: 'SCOOTER', label: '🛵 Scooters' },
-              { id: 'GEAR_BIKE', label: '🏍️ Gear Bikes' },
-              { id: 'ADVENTURE', label: '⛰️ Cruiser' },
-            ].map((tab) => (
+            {availableCategoryTabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setSelectedCategory(tab.id)}
@@ -262,7 +284,7 @@ export default function HomePage() {
         {/* 2-CARDS PER ROW ON MOBILE (grid-cols-2), 3 ON TABLET, 4 ON DESKTOP */}
         {filteredBikes.length === 0 ? (
           <div className="text-center py-16 bg-slate-50 rounded-2xl sm:rounded-3xl border border-dashed border-slate-300">
-            <p className="text-slate-500 text-sm font-medium">No bikes found matching your filters.</p>
+            <p className="text-slate-500 text-sm font-medium">No vehicles found matching your filters.</p>
             <button
               onClick={() => {
                 setSelectedCategory('ALL');
