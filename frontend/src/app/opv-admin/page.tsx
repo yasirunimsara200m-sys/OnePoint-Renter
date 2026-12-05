@@ -42,7 +42,8 @@ import {
   updateVehicle,
   deleteVehicle,
   getOfficialWhatsAppNumber,
-  setOfficialWhatsAppNumber,
+  fetchOfficialWhatsAppNumber,
+  saveOfficialWhatsAppNumber,
   formatPhoneNumber,
 } from '../../lib/api';
 import {
@@ -180,6 +181,12 @@ export default function OpvAdminPage() {
       console.warn('Storage unavailable', e);
     }
 
+    fetchOfficialWhatsAppNumber()
+      .then(({ whatsappNumber }) => {
+        if (whatsappNumber) setAdminWhatsAppNumber(whatsappNumber);
+      })
+      .catch(() => {});
+
     fetchBikes()
       .then((list) => {
         if (list && list.length > 0) {
@@ -189,12 +196,16 @@ export default function OpvAdminPage() {
       .catch((err) => console.warn('Failed to load fleet in admin:', err));
   }, []);
 
-  const handleSaveWhatsAppNumber = (e: React.FormEvent) => {
+  const handleSaveWhatsAppNumber = async (e: React.FormEvent) => {
     e.preventDefault();
-    const updated = setOfficialWhatsAppNumber(adminWhatsAppNumber);
+    const { whatsappNumber: updated, source } = await saveOfficialWhatsAppNumber(adminWhatsAppNumber);
     setAdminWhatsAppNumber(updated);
-    setWhatsAppSaveMessage('✓ WhatsApp Hotline updated and live across the entire website!');
-    setTimeout(() => setWhatsAppSaveMessage(''), 5000);
+    setWhatsAppSaveMessage(
+      source === 'database'
+        ? '✓ WhatsApp Hotline saved to Cloud DB and live across ALL customers & devices!'
+        : '✓ WhatsApp Hotline updated in this browser! (Add DATABASE_URL in Vercel to sync across all customer phones)'
+    );
+    setTimeout(() => setWhatsAppSaveMessage(''), 7000);
   };
 
   // Active Sidebar Navigation View

@@ -13,7 +13,7 @@ export function getOfficialWhatsAppNumber(): string {
     try {
       const saved = localStorage.getItem('opv_whatsapp_number');
       if (saved && saved.trim()) {
-        let clean = saved.replace(/[\s\+\-]/g, '');
+        let clean = saved.replace(/[\s\+\-()]/g, '');
         if (clean.startsWith('0')) clean = '94' + clean.substring(1);
         return clean;
       }
@@ -25,7 +25,7 @@ export function getOfficialWhatsAppNumber(): string {
 }
 
 export function setOfficialWhatsAppNumber(number: string): string {
-  let clean = number.replace(/[\s\+\-]/g, '');
+  let clean = number.replace(/[\s\+\-()]/g, '');
   if (clean.startsWith('0')) clean = '94' + clean.substring(1);
   if (!clean) clean = DEFAULT_WHATSAPP;
 
@@ -38,6 +38,57 @@ export function setOfficialWhatsAppNumber(number: string): string {
     }
   }
   return clean;
+}
+
+export async function fetchOfficialWhatsAppNumber(): Promise<{
+  whatsappNumber: string;
+  source: string;
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/settings`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.source === 'database' && data?.whatsappNumber) {
+        setOfficialWhatsAppNumber(data.whatsappNumber);
+        return { whatsappNumber: data.whatsappNumber, source: 'database' };
+      }
+      // In memory mode (no DATABASE_URL on Vercel), keep localStorage value if admin already set it in this browser
+      const localNum = getOfficialWhatsAppNumber();
+      if (typeof window !== 'undefined' && localStorage.getItem('opv_whatsapp_number')) {
+        return { whatsappNumber: localNum, source: 'local' };
+      }
+      if (data?.whatsappNumber) {
+        return { whatsappNumber: data.whatsappNumber, source: data.source || 'memory' };
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to fetch WhatsApp settings from API:', e);
+  }
+  return { whatsappNumber: getOfficialWhatsAppNumber(), source: 'local' };
+}
+
+export async function saveOfficialWhatsAppNumber(number: string): Promise<{
+  whatsappNumber: string;
+  source: string;
+}> {
+  const clean = setOfficialWhatsAppNumber(number);
+  try {
+    const res = await fetch(`${API_BASE}/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ whatsappNumber: clean }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.whatsappNumber) {
+        setOfficialWhatsAppNumber(data.whatsappNumber);
+        return { whatsappNumber: data.whatsappNumber, source: data.source || 'api' };
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to save WhatsApp settings to API:', e);
+  }
+  return { whatsappNumber: clean, source: 'local' };
 }
 
 export function formatPhoneNumber(num?: string): string {
@@ -219,11 +270,16 @@ export async function deleteVehicle(
 }
 
 export async function createBooking(payload: any): Promise<{ booking: Booking; whatsappLink: string }> {
+  const enrichedPayload = {
+    ...payload,
+    targetWhatsapp: payload.targetWhatsapp || getOfficialWhatsAppNumber(),
+  };
+
   try {
     const res = await fetch(`${API_BASE}/bookings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(enrichedPayload),
     });
     if (res.ok) {
       return await res.json();
@@ -234,13 +290,14 @@ export async function createBooking(payload: any): Promise<{ booking: Booking; w
 
   const bookingRef = `OPR-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
   const whatsappLink = generateDirectWhatsAppLink({
-    ...payload,
+    ...enrichedPayload,
     bookingReference: bookingRef,
+    targetPhone: enrichedPayload.targetWhatsapp,
   });
 
   return {
     booking: {
-      ...payload,
+      ...enrichedPayload,
       id: `local-${Date.now()}`,
       bookingReference: bookingRef,
       status: 'PENDING',
@@ -263,6 +320,7 @@ export function generateDirectWhatsAppLink(data: {
   totalAmountLkr: number;
   depositLkr: number;
   helmetsCount: number;
+  targetPhone?: string;
 }): string {
   const helmetLine = data.helmetsCount > 0 ? `\n*Helmets:* ${data.helmetsCount}` : '';
   const text = `*🚘 ONEPOINT RENTER - VEHICLE RESERVATION*
@@ -281,12 +339,12 @@ export function generateDirectWhatsAppLink(data: {
 ----------------------------------------
 Hello OnePoint Renter! I would like to reserve this vehicle in Denipitiya / Mirissa. Please confirm availability!`;
 
-  const phone = getOfficialWhatsAppNumber();
+  const phone = data.targetPhone || getOfficialWhatsAppNumber();
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
-export function generateQuickChatLink(customMessage?: string): string {
-  const phone = getOfficialWhatsAppNumber();
+export function generateQuickChatLink(customMessage?: string, targetPhone?: string): string {
+  const phone = targetPhone || getOfficialWhatsAppNumber();
   const msg = customMessage || 'Hello OnePoint Renter! I want to inquire about renting a vehicle in Denipitiya / Mirissa.';
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
 }

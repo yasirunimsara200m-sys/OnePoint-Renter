@@ -1,27 +1,15 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bike, MessageCircle, Phone, Menu, X } from 'lucide-react';
-import { generateQuickChatLink, getOfficialWhatsAppNumber, formatPhoneNumber } from '../lib/api';
+import { useWhatsAppNumber } from '../lib/useWhatsApp';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [phoneDisplay, setPhoneDisplay] = useState('+94 77 000 0000');
-  const [rawPhone, setRawPhone] = useState('94770000000');
   const pathname = usePathname();
-
-  useEffect(() => {
-    const updatePhone = () => {
-      const p = getOfficialWhatsAppNumber();
-      setRawPhone(p);
-      setPhoneDisplay(formatPhoneNumber(p));
-    };
-    updatePhone();
-    window.addEventListener('opv_whatsapp_updated', updatePhone);
-    return () => window.removeEventListener('opv_whatsapp_updated', updatePhone);
-  }, []);
+  const { whatsappNumber: rawPhone, formattedNumber: phoneDisplay, getQuickLink } = useWhatsAppNumber();
 
   // Hide public navbar on admin routes for security and clean dashboard UX
   if (pathname?.startsWith('/opv-admin')) {
@@ -78,7 +66,7 @@ export default function Navbar() {
             </a>
 
             <a
-              href={generateQuickChatLink()}
+              href={getQuickLink()}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba59] text-white px-4 py-2.5 rounded-xl font-semibold text-sm shadow-md shadow-emerald-500/20 hover:shadow-lg transition-all active:scale-95"
@@ -91,7 +79,7 @@ export default function Navbar() {
           {/* Mobile hamburger */}
           <div className="flex md:hidden items-center gap-2">
             <a
-              href={generateQuickChatLink()}
+              href={getQuickLink()}
               target="_blank"
               rel="noopener noreferrer"
               className="p-2 text-emerald-600 bg-emerald-50 rounded-xl"
@@ -135,7 +123,7 @@ export default function Navbar() {
           </Link>
           <div className="pt-2">
             <a
-              href={generateQuickChatLink()}
+              href={getQuickLink()}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full flex items-center justify-center gap-2 bg-[#25D366] text-white py-3 rounded-xl font-bold shadow-md"

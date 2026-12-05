@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { Bike, VEHICLE_CATEGORIES } from '../types';
-import { fetchBikes, fallbackBikes, generateQuickChatLink } from '../lib/api';
+import { fetchBikes, fallbackBikes } from '../lib/api';
+import { useWhatsAppNumber } from '../lib/useWhatsApp';
 import BikeCard from '../components/BikeCard';
 import BookingModal from '../components/BookingModal';
 import {
@@ -35,6 +36,7 @@ export default function HomePage() {
   const [selectedLocation, setSelectedLocation] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeBookingBike, setActiveBookingBike] = useState<Bike | null>(null);
+  const { getQuickLink } = useWhatsAppNumber();
 
   useEffect(() => {
     async function load() {
@@ -648,7 +650,7 @@ export default function HomePage() {
               <p className="text-white font-extrabold text-sm">Still have a question?</p>
               <p className="text-slate-400 text-xs leading-relaxed">We reply on WhatsApp within minutes — day or night.</p>
               <a
-                href={generateQuickChatLink('Hi OnePoint Renter! I have a question about renting a bike in Denipitiya / Mirissa.')}
+                href={getQuickLink('Hi OnePoint Renter! I have a question about renting a vehicle in Denipitiya / Mirissa.')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full bg-[#25D366] hover:bg-[#20ba59] text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-95"
@@ -673,7 +675,7 @@ export default function HomePage() {
             </p>
           </div>
           <a
-            href={generateQuickChatLink('Hi OnePoint Renter! I need to rent a bike in Denipitiya / Mirissa today. What bikes are available?')}
+            href={getQuickLink('Hi OnePoint Renter! I need to rent a vehicle in Denipitiya / Mirissa today. What vehicles are available?')}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full sm:w-auto text-center justify-center bg-white text-emerald-800 hover:bg-emerald-50 px-5 py-3.5 sm:px-6 sm:py-4 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm shadow-lg flex items-center gap-2 shrink-0 transition-transform active:scale-95"

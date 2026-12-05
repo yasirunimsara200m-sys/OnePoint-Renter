@@ -1,23 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bike, MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
-import { generateQuickChatLink, getOfficialWhatsAppNumber, formatPhoneNumber } from '../lib/api';
+import { useWhatsAppNumber } from '../lib/useWhatsApp';
 
 export default function Footer() {
   const pathname = usePathname();
-  const [phoneDisplay, setPhoneDisplay] = useState('+94 77 000 0000');
-
-  useEffect(() => {
-    const updatePhone = () => {
-      setPhoneDisplay(formatPhoneNumber());
-    };
-    updatePhone();
-    window.addEventListener('opv_whatsapp_updated', updatePhone);
-    return () => window.removeEventListener('opv_whatsapp_updated', updatePhone);
-  }, []);
+  const { formattedNumber: phoneDisplay, getQuickLink } = useWhatsAppNumber();
 
   // Hide public footer on admin routes for clean dedicated dashboard UX
   if (pathname?.startsWith('/opv-admin')) {
@@ -44,7 +35,7 @@ export default function Footer() {
             </p>
             <div className="flex items-center gap-3 pt-2">
               <a
-                href={generateQuickChatLink()}
+                href={getQuickLink()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-[#25D366] text-white px-3.5 py-2 rounded-lg text-xs font-semibold hover:bg-emerald-600 transition-colors"

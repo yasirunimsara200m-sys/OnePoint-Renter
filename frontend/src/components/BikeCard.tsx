@@ -11,6 +11,7 @@ import {
   Check,
 } from 'lucide-react';
 import { generateDirectWhatsAppLink } from '../lib/api';
+import { useWhatsAppNumber } from '../lib/useWhatsApp';
 import VehicleImage from './VehicleImage';
 
 interface BikeCardProps {
@@ -20,6 +21,7 @@ interface BikeCardProps {
 
 export default function BikeCard({ bike, onBookNow }: BikeCardProps) {
   const categoryMeta = getCategoryMeta(bike.category, bike.vehicleType);
+  const { whatsappNumber } = useWhatsAppNumber();
 
   // Quick 1-click WhatsApp link generator
   const tomorrow = new Date();
@@ -39,6 +41,7 @@ export default function BikeCard({ bike, onBookNow }: BikeCardProps) {
     totalAmountLkr: bike.dailyRateLkr * 2,
     depositLkr: bike.depositLkr,
     helmetsCount: categoryMeta.isTwoWheeler ? 1 : 0,
+    targetPhone: whatsappNumber,
   });
 
   return (

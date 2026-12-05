@@ -16,6 +16,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { createBooking } from '../lib/api';
+import { useWhatsAppNumber } from '../lib/useWhatsApp';
 import VehicleImage from './VehicleImage';
 
 interface BookingModalProps {
@@ -28,6 +29,7 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
 
   const categoryMeta = getCategoryMeta(bike.category, bike.vehicleType);
   const isTwoWheeler = categoryMeta.isTwoWheeler;
+  const { whatsappNumber } = useWhatsAppNumber();
 
   // Defaults: tomorrow to 3 days later
   const today = new Date();
@@ -126,6 +128,7 @@ export default function BookingModal({ bike, onClose }: BookingModalProps) {
         depositLkr: calculation.deposit,
         totalDays: calculation.totalDays,
         bikeName: `${bike.brand} ${bike.name}`,
+        targetWhatsapp: whatsappNumber,
       };
 
       const result = await createBooking(payload);

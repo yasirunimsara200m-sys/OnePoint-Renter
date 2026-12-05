@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { MessageCircle, X } from 'lucide-react';
-import { generateQuickChatLink } from '../lib/api';
+import { useWhatsAppNumber } from '../lib/useWhatsApp';
 
 export default function WhatsAppFloatingButton() {
   const [tooltipOpen, setTooltipOpen] = useState(true);
   const pathname = usePathname();
+  const { getQuickLink } = useWhatsAppNumber();
 
   // Hide floating WhatsApp button on admin routes
   if (pathname?.startsWith('/opv-admin')) {
@@ -34,7 +35,7 @@ export default function WhatsAppFloatingButton() {
 
       {/* Floating CTA Button */}
       <a
-        href={generateQuickChatLink()}
+        href={getQuickLink()}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"

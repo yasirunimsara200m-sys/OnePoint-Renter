@@ -1,10 +1,21 @@
 import { NextResponse } from 'next/server';
 import { generateDirectWhatsAppLink } from '../../../lib/api';
+import { getWhatsAppNumberFromStore, sanitizeWhatsAppNumber } from '../../../lib/settingsStore';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const bookingRef = `OPR-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+
+    const settings = await getWhatsAppNumberFromStore();
+    const targetPhone =
+      settings.source === 'database'
+        ? settings.whatsappNumber
+        : body.targetWhatsapp
+        ? sanitizeWhatsAppNumber(body.targetWhatsapp)
+        : settings.whatsappNumber;
 
     const booking = {
       id: `booking-${Date.now()}`,
@@ -42,6 +53,7 @@ export async function POST(request: Request) {
       totalAmountLkr: Number(body.totalAmountLkr) || 2500,
       depositLkr: Number(body.depositLkr) || 5000,
       helmetsCount: body.helmetsCount !== undefined ? Number(body.helmetsCount) : 1,
+      targetPhone,
     });
 
     return NextResponse.json({ booking, whatsappLink }, { status: 201 });
